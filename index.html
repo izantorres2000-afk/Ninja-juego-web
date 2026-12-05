@@ -1,0 +1,312 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Ninjas">
+<title>Ninjas</title>
+<style>
+  /* Una sola pantalla oscura, como la pantalla de carga del juego: franja del color del fuego y título grande. */
+  :root {
+    --tinta: #0f0d12;
+    --tinta-2: #1b1720;
+    --papel: #f1ece4;
+    --papel-suave: rgba(241, 236, 228, 0.62);
+    --fuego: #e2532c;
+    --fuego-claro: #f08a5d;
+    --display: "Zen Antique", "Hiragino Mincho ProN", Georgia, serif;
+    --texto: "Zen Kaku Gothic New", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    background: var(--tinta);
+    color: var(--papel);
+    font-family: var(--texto);
+    overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  [hidden] { display: none !important; }
+  #canvas {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    background: #000;
+  }
+  #canvas:focus { outline: none; }
+  /* (24 nov, Endika: «que pueda moverme y deslizar la cámara a la vez») con dos dedos Safari intentaba hacer
+     zoom o desplazar la página y cortaba el segundo toque: el lienzo se queda con todos los dedos */
+  #canvas { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #portada {
+    position: fixed; inset: 0;
+    display: grid;
+    place-items: center;
+    padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+    background:
+      linear-gradient(rgba(15, 13, 18, 0.35), rgba(15, 13, 18, 0.88) 62%),
+      url("portada.jpg") center top / cover no-repeat,
+      linear-gradient(var(--tinta), var(--tinta-2));
+    z-index: 2;
+    overflow-y: auto;
+  }
+  .bloque {
+    width: min(100%, 34rem);
+    display: grid;
+    gap: 1.1rem;
+  }
+  .franja { height: 4px; width: 100%; background: var(--fuego); }
+  h1 {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(2.6rem, 9vw, 4.4rem);
+    line-height: 1;
+    margin: 0;
+    letter-spacing: 0.02em;
+    text-wrap: balance;
+  }
+  .lema { margin: 0; color: var(--papel-suave); font-size: 1.05rem; }
+  .elementos {
+    display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem;
+    margin: 0; padding: 0; list-style: none;
+    font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--papel-suave);
+  }
+  .elementos li::before {
+    content: ""; display: inline-block; width: 0.55rem; height: 0.55rem;
+    border-radius: 50%; margin-right: 0.4rem; vertical-align: 0.05rem;
+    background: var(--c);
+  }
+  button {
+    font: 700 1.15rem var(--texto);
+    letter-spacing: 0.08em;
+    color: var(--tinta);
+    background: var(--papel);
+    border: 0;
+    padding: 1rem 1.4rem;
+    cursor: pointer;
+    justify-self: start;
+    min-width: 12rem;
+  }
+  button:hover { background: var(--fuego-claro); }
+  button:focus-visible { outline: 3px solid var(--fuego); outline-offset: 3px; }
+  button:disabled { opacity: 0.5; cursor: progress; }
+  .bloque { width: min(100%, 22rem); margin-bottom: 12vh; }
+  .bloque { width: min(100%, 22rem); margin-bottom: 12vh; }
+  .barra { height: 6px; border-radius: 3px; overflow: hidden; border-radius: 3px; overflow: hidden; background: rgba(241, 236, 228, 0.12); }
+  .barra > div { height: 100%; width: 0%; background: var(--fuego); transition: width 0.2s; }
+  #estado { margin: 0; font-size: 0.95rem; color: var(--papel-suave); min-height: 1.4em; }
+  .ayuda {
+    margin: 0; font-size: 0.85rem; line-height: 1.6; color: var(--papel-suave);
+    border-top: 1px solid rgba(241, 236, 228, 0.14); padding-top: 0.9rem;
+  }
+  kbd {
+    font-family: var(--texto); font-size: 0.8rem;
+    border: 1px solid rgba(241, 236, 228, 0.3); padding: 0 0.3rem;
+  }
+  @media (orientation: portrait) {
+    #portada {
+      background:
+        linear-gradient(rgba(15, 13, 18, 0.25), rgba(15, 13, 18, 0.9) 58%),
+        url("portada_vertical.jpg") center top / cover no-repeat,
+        linear-gradient(var(--tinta), var(--tinta-2));
+    }
+  }
+  .bloque { align-self: end; }
+  @media (prefers-reduced-motion: reduce) { .barra > div { transition: none; } }
+</style>
+
+<canvas id="canvas" tabindex="0">Tu navegador no puede mostrar el juego.</canvas>
+
+<div id="portada">
+  <div class="bloque">
+    <div class="barra" aria-hidden="true"><div id="progreso"></div></div>
+    <p id="estado" role="status" hidden></p>
+    <button id="jugar" type="button" hidden>Reintentar</button>
+  </div>
+</div>
+<script>
+(function () {
+  const boton = document.getElementById('jugar');
+  const estado = document.getElementById('estado');
+  const barra = document.getElementById('progreso');
+  const portada = document.getElementById('portada');
+  const datos = {};
+  // (5 dic, Endika: «¿por qué le cuesta tanto cargar?») El juego va en trozos binarios ya comprimidos
+  // (antes base64 dentro de .js: un 33 % más de texto y miles de millones de vueltas de atob en el
+  // iPhone). La primera vez se bajan y se GUARDAN en el móvil (Cache Storage); las siguientes se leen
+  // de ahí sin descargar nada. Cada versión trae su huella (?v=): al subir una nueva se baja solo eso
+  // y se borra la vieja.
+  const PARTES = ["juego/pck_1.bin?v=148a90b663", "juego/pck_2.bin?v=6c732c3304", "juego/pck_3.bin?v=996f633b01", "juego/pck_4.bin?v=60763a83aa", "juego/pck_5.bin?v=71891b3e12", "juego/pck_6.bin?v=04ccb3f3d0", "juego/pck_7.bin?v=91531784b2", "juego/pck_8.bin?v=02fb51ddad", "juego/pck_9.bin?v=7a6b8ad25d"];
+  const MOTOR = "juego/motor.wasm.bin?v=d95c943d8e";
+  const TOTAL = 174932238;
+  const ALMACEN = 'ninja-juego';
+  let almacen = null;
+
+  function poner(p, texto) {
+    barra.style.width = Math.round(p * 100) + '%';
+
+  }
+
+  function cargarScript(src) {
+    return new Promise((ok, mal) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => { s.remove(); ok(); };
+      s.onerror = () => mal(new Error('No se pudo descargar ' + src + '. Recarga la página.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  const fetchOriginal = window.fetch.bind(window);
+  const absoluta = (u) => new URL(u, location.href).href;
+
+  async function abrirAlmacen() {
+    try {
+      if (window.caches) almacen = await caches.open(ALMACEN);
+      // que el navegador no lo borre para hacer sitio (si lo permite)
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    } catch (e) { almacen = null; }
+  }
+
+  // Un trozo: del almacén del móvil si ya está; si no, se descarga (contando bytes para la barra) y se guarda.
+  async function bajar(url, avanza) {
+    if (almacen) {
+      try {
+        const r = await almacen.match(absoluta(url));
+        if (r) { const b = await r.blob(); avanza(b.size); return b; }
+      } catch (e) {}
+    }
+    const r = await fetchOriginal(url);
+    if (!r.ok) throw new Error('No se pudo descargar el juego (' + r.status + '). Recarga la página.');
+    let blob;
+    if (r.body && r.body.getReader) {
+      const lector = r.body.getReader();
+      const trozos = [];
+      for (;;) {
+        const { done, value } = await lector.read();
+        if (done) break;
+        trozos.push(value);
+        avanza(value.length);
+      }
+      blob = new Blob(trozos);
+    } else {
+      blob = await r.blob();
+      avanza(blob.size);
+    }
+    if (almacen) {
+      try { await almacen.put(absoluta(url), new Response(blob)); }
+      catch (e) { console.warn('No se pudo guardar en el móvil: ' + url + ' ' + e); }
+    }
+    return blob;
+  }
+
+  async function descomprimir(blobs) {
+    const flujo = new Blob(blobs).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(flujo).arrayBuffer());
+  }
+
+  // Borra del almacén lo que ya no es de esta versión (trozos y armaduras viejas).
+  async function limpiarViejos() {
+    if (!almacen) return;
+    try {
+      const validas = new Set(PARTES.concat([MOTOR], Object.values(window.__NINJA_ARMADURAS || {})).map(absoluta));
+      for (const k of await almacen.keys()) if (!validas.has(k.url)) await almacen.delete(k);
+    } catch (e) {}
+  }
+
+  // El motor pide index.wasm e index.pck con fetch: se los damos ya descomprimidos.
+  window.fetch = function (recurso, opciones) {
+    const url = typeof recurso === 'string' ? recurso : (recurso && recurso.url) || '';
+    if (url.endsWith('index.wasm') && datos.wasm) {
+      return Promise.resolve(new Response(datos.wasm, { headers: { 'Content-Type': 'application/wasm', 'Content-Length': String(datos.wasm.length) } }));
+    }
+    if (url.endsWith('index.pck') && datos.pck) {
+      return Promise.resolve(new Response(datos.pck, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(datos.pck.length) } }));
+    }
+    return fetchOriginal(recurso, opciones);
+  };
+
+  async function empezar() {
+    boton.hidden = true; estado.hidden = true;
+    try {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Este navegador es demasiado antiguo. Actualiza Safari o Chrome y vuelve a intentarlo.');
+      }
+      poner(0.02);
+      await abrirAlmacen();
+      await cargarScript('motor.js');
+      let bytes = 0;
+      const avanza = (n) => { bytes += n; poner(0.03 + 0.57 * Math.min(1, bytes / (TOTAL || 1))); };
+      const [motor, ...trozos] = await Promise.all([MOTOR].concat(PARTES).map(u => bajar(u, avanza)));
+      poner(0.6);
+      limpiarViejos();
+      datos.wasm = await descomprimir([motor]);
+      datos.pck = await descomprimir(trozos);
+      trozos.length = 0;
+      poner(0.7);
+
+      const faltan = Engine.getMissingFeatures({ threads: false });
+      if (faltan.length) throw new Error('Tu navegador no tiene: ' + faltan.join(', '));
+
+      const engine = new Engine({
+        args: [],
+        canvas: document.getElementById('canvas'),
+        canvasResizePolicy: 2,
+        executable: 'index',
+        experimentalVK: true,
+        fileSizes: { 'index.pck': datos.pck.length, 'index.wasm': datos.wasm.length },
+        focusCanvas: true,
+        gdextensionLibs: [],
+      });
+      await engine.startGame({
+        onProgress: (actual, total) => { if (total > 0) poner(0.7 + 0.3 * (actual / total)); },
+      });
+      portada.hidden = true;
+      // (13 nov: el juego ya tiene sus archivos dentro; las copias de aquí solo ocupaban memoria y en el
+      // móvil la página acababa cerrándose con «Algo ha salido mal»)
+      datos.pck = null;
+      datos.wasm = null;
+      window.fetch = fetchOriginal;
+      document.getElementById('canvas').focus();
+    } catch (err) {
+      console.error(err);
+      poner(0);
+      estado.textContent = err && err.message ? err.message : 'No se pudo arrancar el juego.';
+      estado.hidden = false;
+      boton.hidden = false;
+    }
+  }
+
+  // Armaduras bajo demanda (16 nov, scripts/personajes/armaduras_web.gd): cada estilo es un archivo
+  // aparte con window.__A="<pck en base64>"; el juego lo pide al ponértela y recibe el base64.
+  // (5 dic) También se guardan en el móvil: la segunda vez no se descargan.
+  window.__NINJA_ARMADURAS = {"amaterasu_chica": "armaduras/amaterasu_chica.js?v=57ddb84ddb", "amaterasu_chico": "armaduras/amaterasu_chico.js?v=2a2fb7a4d3", "ashigaru_chica": "armaduras/ashigaru_chica.js?v=cc65ba8741", "ashigaru_chico": "armaduras/ashigaru_chico.js?v=aa0de1447c", "bambu_chica": "armaduras/bambu_chica.js?v=3e85280ad3", "bambu_chico": "armaduras/bambu_chico.js?v=e1223ddca3", "bandido_chica": "armaduras/bandido_chica.js?v=062fb453a5", "bandido_chico": "armaduras/bandido_chico.js?v=aded6b6f2c", "bronce_chica": "armaduras/bronce_chica.js?v=93a7f69f7d", "bronce_chico": "armaduras/bronce_chico.js?v=f4aa370c97", "campesino_chica": "armaduras/campesino_chica.js?v=2483cd3714", "campesino_chico": "armaduras/campesino_chico.js?v=7976670a71", "cazador_chica": "armaduras/cazador_chica.js?v=112069b417", "cazador_chico": "armaduras/cazador_chico.js?v=9c9852123a", "cobre_chica": "armaduras/cobre_chica.js?v=f55e0d999c", "cobre_chico": "armaduras/cobre_chico.js?v=1cd28da32c", "corsario_chica": "armaduras/corsario_chica.js?v=2154d1425c", "corsario_chico": "armaduras/corsario_chico.js?v=85020eec94", "daimyo_chica": "armaduras/daimyo_chica.js?v=26939e5eef", "daimyo_chico": "armaduras/daimyo_chico.js?v=5d6423e82a", "damasco_chica": "armaduras/damasco_chica.js?v=30025f4a49", "damasco_chico": "armaduras/damasco_chico.js?v=9f4e61c20b", "entrenamiento_chica": "armaduras/entrenamiento_chica.js?v=e3ee8ae960", "entrenamiento_chico": "armaduras/entrenamiento_chico.js?v=e022fe15ae", "fujin_chica": "armaduras/fujin_chica.js?v=d06e3a7c52", "fujin_chico": "armaduras/fujin_chico.js?v=37ef046886", "glaciar_chica": "armaduras/glaciar_chica.js?v=f2d86088a0", "glaciar_chico": "armaduras/glaciar_chico.js?v=75603db9b8", "hierro_chica": "armaduras/hierro_chica.js?v=c214eb4646", "hierro_chico": "armaduras/hierro_chico.js?v=9854c94214", "hoo_chica": "armaduras/hoo_chica.js?v=bf88511976", "hoo_chico": "armaduras/hoo_chico.js?v=dfb2a1a829", "jade_chica": "armaduras/jade_chica.js?v=bf7e4e2102", "jade_chico": "armaduras/jade_chico.js?v=7d2a44730d", "kabuki_chica": "armaduras/kabuki_chica.js?v=fcd9ec0895", "kabuki_chico": "armaduras/kabuki_chico.js?v=7f9937f7de", "kagutsuchi_chica": "armaduras/kagutsuchi_chica.js?v=be6641791f", "kagutsuchi_chico": "armaduras/kagutsuchi_chico.js?v=ed4dec8e8b", "kirin_chica": "armaduras/kirin_chica.js?v=e3a612f28b", "kirin_chico": "armaduras/kirin_chico.js?v=1378b2a47f", "kitsune_chica": "armaduras/kitsune_chica.js?v=000354ce78", "kitsune_chico": "armaduras/kitsune_chico.js?v=8722ea0455", "laca_chica": "armaduras/laca_chica.js?v=61cace272e", "laca_chico": "armaduras/laca_chico.js?v=f1de15722c", "marfil_chica": "armaduras/marfil_chica.js?v=451c81b2a9", "marfil_chico": "armaduras/marfil_chico.js?v=2398213e5b", "obsidiana_chica": "armaduras/obsidiana_chica.js?v=efad02d8f0", "obsidiana_chico": "armaduras/obsidiana_chico.js?v=56b92b0391", "oni_chica": "armaduras/oni_chica.js?v=7dd6dfab08", "oni_chico": "armaduras/oni_chico.js?v=948ac207f1", "oyamatsumi_chica": "armaduras/oyamatsumi_chica.js?v=3ecfaef787", "oyamatsumi_chico": "armaduras/oyamatsumi_chico.js?v=96546536bd", "pararrayos_chica": "armaduras/pararrayos_chica.js?v=c05105c3bb", "pararrayos_chico": "armaduras/pararrayos_chico.js?v=5b0534e61b", "pavonado_chica": "armaduras/pavonado_chica.js?v=289a10f73e", "pavonado_chico": "armaduras/pavonado_chico.js?v=fb2af1f077", "pescador_chica": "armaduras/pescador_chica.js?v=606f814865", "pescador_chico": "armaduras/pescador_chico.js?v=1c7ffac7e5", "plata_chica": "armaduras/plata_chica.js?v=465c570a30", "plata_chico": "armaduras/plata_chico.js?v=2c9d8e361a", "raijin_chica": "armaduras/raijin_chica.js?v=28b153a156", "raijin_chico": "armaduras/raijin_chico.js?v=1e7b4354b9", "raiz_chica": "armaduras/raiz_chica.js?v=709dd6c24c", "raiz_chico": "armaduras/raiz_chico.js?v=9b0f0ba51f", "ryujin_chica": "armaduras/ryujin_chica.js?v=b48a38eebc", "ryujin_chico": "armaduras/ryujin_chico.js?v=3e4b281875", "sakura_chica": "armaduras/sakura_chica.js?v=691a2cb3c5", "sakura_chico": "armaduras/sakura_chico.js?v=ef9f27cc73", "samurai_chica": "armaduras/samurai_chica.js?v=5da8d83309", "samurai_chico": "armaduras/samurai_chico.js?v=c5d09d5f22", "shinobi_chica": "armaduras/shinobi_chica.js?v=1c5d445b6a", "shinobi_chico": "armaduras/shinobi_chico.js?v=b857cc9f09", "sohei_chica": "armaduras/sohei_chica.js?v=d0ef79c074", "sohei_chico": "armaduras/sohei_chico.js?v=d2975889af", "templado_chica": "armaduras/templado_chica.js?v=2d63f16e7f", "templado_chico": "armaduras/templado_chico.js?v=be895ad910", "tengu_chica": "armaduras/tengu_chica.js?v=1329b1b0f7", "tengu_chico": "armaduras/tengu_chico.js?v=a17f8473c6", "tormenta_chica": "armaduras/tormenta_chica.js?v=d685eacd5b", "tormenta_chico": "armaduras/tormenta_chico.js?v=16e7659743", "tsukuyomi_chica": "armaduras/tsukuyomi_chica.js?v=61b491fd76", "tsukuyomi_chico": "armaduras/tsukuyomi_chico.js?v=f667a75c3d", "veterano_chica": "armaduras/veterano_chica.js?v=7a2fdcf797", "veterano_chico": "armaduras/veterano_chico.js?v=4a7ed16aa1", "volcan_chica": "armaduras/volcan_chica.js?v=080a4de83e", "volcan_chico": "armaduras/volcan_chico.js?v=3aba8c5da1", "wako_chica": "armaduras/wako_chica.js?v=14e5aab6eb", "wako_chico": "armaduras/wako_chico.js?v=c588faa170", "watatsumi_chica": "armaduras/watatsumi_chica.js?v=7c6e4c36ae", "watatsumi_chico": "armaduras/watatsumi_chico.js?v=977c583fba", "yomi_chica": "armaduras/yomi_chica.js?v=d1719ee357", "yomi_chico": "armaduras/yomi_chico.js?v=b89c6fb399", "yukionna_chica": "armaduras/yukionna_chica.js?v=1dc0763a57", "yukionna_chico": "armaduras/yukionna_chico.js?v=b0be2bbb8b", "yurei_chica": "armaduras/yurei_chica.js?v=8e663a65a6", "yurei_chico": "armaduras/yurei_chico.js?v=1443da4996"};
+  window.ninjaDescargar = function (url, hecho) {
+    (async () => {
+      let r = null;
+      if (almacen) { try { r = await almacen.match(absoluta(url)); } catch (e) {} }
+      if (!r) {
+        r = await fetchOriginal(url, { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (almacen) { try { await almacen.put(absoluta(url), r.clone()); } catch (e) {} }
+      }
+      return r.text();
+    })()
+      .then(t => { const a = t.indexOf('"'), b = t.lastIndexOf('"'); hecho(a >= 0 && b > a ? t.slice(a + 1, b) : ''); })
+      .catch(e => { console.error('Armadura no descargada: ' + url + ' ' + e); hecho(''); });
+  };
+
+  boton.addEventListener('click', empezar);
+  empezar();
+})();
+</script>
+
+<script>
+  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) {
+    document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  }
+  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+</script>
