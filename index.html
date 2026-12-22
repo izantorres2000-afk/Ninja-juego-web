@@ -131,7 +131,7 @@
   const barra = document.getElementById('progreso');
   const portada = document.getElementById('portada');
   const datos = {};
-  const PARTES = ['datos_juego_1.js?v=b1a27d6413', 'datos_juego_2.js?v=b1a27d6413', 'datos_juego_3.js?v=b1a27d6413', 'datos_juego_4.js?v=b1a27d6413', 'datos_juego_5.js?v=b1a27d6413', 'datos_juego_6.js?v=b1a27d6413', 'datos_juego_7.js?v=b1a27d6413', 'datos_juego_8.js?v=b1a27d6413', 'datos_juego_9.js?v=b1a27d6413', 'datos_juego_10.js?v=b1a27d6413', 'datos_juego_11.js?v=b1a27d6413', 'datos_juego_12.js?v=b1a27d6413', 'datos_juego_13.js?v=b1a27d6413', 'datos_juego_14.js?v=b1a27d6413', 'datos_juego_15.js?v=b1a27d6413', 'datos_juego_16.js?v=b1a27d6413', 'datos_juego_17.js?v=b1a27d6413', 'datos_juego_18.js?v=b1a27d6413', 'datos_juego_19.js?v=b1a27d6413', 'datos_juego_20.js?v=b1a27d6413'];
+  const PARTES = ['datos_juego_a921da2ff4_1.js?v=a921da2ff4', 'datos_juego_a921da2ff4_2.js?v=a921da2ff4', 'datos_juego_a921da2ff4_3.js?v=a921da2ff4', 'datos_juego_a921da2ff4_4.js?v=a921da2ff4', 'datos_juego_a921da2ff4_5.js?v=a921da2ff4', 'datos_juego_a921da2ff4_6.js?v=a921da2ff4', 'datos_juego_a921da2ff4_7.js?v=a921da2ff4', 'datos_juego_a921da2ff4_8.js?v=a921da2ff4', 'datos_juego_a921da2ff4_9.js?v=a921da2ff4', 'datos_juego_a921da2ff4_10.js?v=a921da2ff4', 'datos_juego_a921da2ff4_11.js?v=a921da2ff4', 'datos_juego_a921da2ff4_12.js?v=a921da2ff4', 'datos_juego_a921da2ff4_13.js?v=a921da2ff4', 'datos_juego_a921da2ff4_14.js?v=a921da2ff4', 'datos_juego_a921da2ff4_15.js?v=a921da2ff4', 'datos_juego_a921da2ff4_16.js?v=a921da2ff4', 'datos_juego_a921da2ff4_17.js?v=a921da2ff4', 'datos_juego_a921da2ff4_18.js?v=a921da2ff4', 'datos_juego_a921da2ff4_19.js?v=a921da2ff4', 'datos_juego_a921da2ff4_20.js?v=a921da2ff4'];
 
   function poner(p, texto) {
     barra.style.width = Math.round(p * 100) + '%';
@@ -217,6 +217,7 @@
         onProgress: (actual, total) => { if (total > 0) poner(0.7 + 0.3 * (actual / total)); },
       });
       portada.hidden = true;
+      try { sessionStorage.removeItem('ninja_recargado'); } catch (e) {}
       // (13 nov: el juego ya tiene sus archivos dentro; las copias de aquí solo ocupaban memoria y en el
       // móvil la página acababa cerrándose con «Algo ha salido mal»)
       datos.pck = null;
@@ -225,6 +226,15 @@
       document.getElementById('canvas').focus();
     } catch (err) {
       console.error(err);
+      // (22 dic) Si al subir una versión nueva el móvil tenía la página vieja en caché, los trozos no casan
+      // («Failed to Decode Data», o falta un trozo): se recarga UNA vez saltándose la caché.
+      try {
+        if (!sessionStorage.getItem('ninja_recargado')) {
+          sessionStorage.setItem('ninja_recargado', '1');
+          location.replace(location.pathname + '?r=' + Date.now());
+          return;
+        }
+      } catch (e) {}
       poner(0);
       estado.textContent = err && err.message ? err.message : 'No se pudo arrancar el juego.';
       estado.hidden = false;
