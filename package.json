@@ -1,1 +1,11 @@
-{ "name": "seventh-gate-discord", "private": true, "type": "module", "scripts": { "test": "node pruebas/prueba.mjs" } }
+{
+  "name": "seventh-gate-discord",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node pruebas/prueba.mjs" },
+  "cloudflare": {
+    "bindings": {
+      "DISCORD_TOKEN": { "description": "Token del bot de Discord (portal de desarrolladores, apartado Bot)" }
+    }
+  }
+}
